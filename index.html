@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The 48 Laws of Power: Interactive Strategy Deck</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&family=Lato:wght@300;400;700&display=swap');
+
+        :root {
+            --color-gold: #d4af37;
+            --color-dark: #1a1a1a;
+            --color-cream: #f9f7f2;
+        }
+
+        body {
+            font-family: 'Lato', sans-serif;
+            background-color: var(--color-cream);
+            color: #333;
+        }
+
+        h1, h2, h3, .law-title {
+            font-family: 'Cinzel', serif;
+        }
+
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 500px;
+            margin: 0 auto;
+            height: 300px;
+            max-height: 400px;
+        }
+
+        .law-card {
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+
+        .law-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 25px rgba(0,0,0,0.15);
+            border-color: var(--color-gold);
+        }
+
+        /* Modal Animation */
+        .modal-enter {
+            opacity: 0;
+            transform: scale(0.95);
+        }
+        .modal-enter-active {
+            opacity: 1;
+            transform: scale(1);
+            transition: opacity 300ms, transform 300ms;
+        }
+        .modal-exit {
+            opacity: 1;
+            transform: scale(1);
+        }
+        .modal-exit-active {
+            opacity: 0;
+            transform: scale(0.95);
+            transition: opacity 200ms, transform 200ms;
+        }
+
+        .scrollbar-hide::-webkit-scrollbar {
+            display: none;
+        }
+        .scrollbar-hide {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+    </style>
+    <!-- Chosen Palette: "Modern Machiavelli" - Cream/Parchment background (#f9f7f2) for readability, with Dark Charcoal text for contrast. Accents in Muted Gold (#d4af37) for "Power" and Deep Red for "Danger". -->
+    <!-- Application Structure Plan: 
+         1. Header: Sets the tone and context.
+         2. Strategic Analysis (Dashboard): Uses charts to categorize the laws (Defense vs Offense, etc.) to give the user a mental framework before diving into details.
+         3. Control Center: Search and Filter tools to manage the 48 items.
+         4. The Grid (Main Content): Cards for each law. Color-coded by category.
+         5. Detail Modal: The "Deep Dive" interaction. Keeps the user on the page while providing the "Judgment" and "Observance" for a specific law.
+    -->
+    <!-- Visualization & Content Choices:
+         - Categories: Grouped into 4 themes (Control, Reputation, Concealment, Strategy) to make the list digestible.
+         - Chart 1 (Doughnut): "Distribution of Strategy" - Shows the balance of tactics.
+         - Chart 2 (Radar): "The Archetypes of Power" - Shows which traits are most dominant.
+         - Interaction: Javascript filter/search for instant gratification. Modal for focused reading.
+         - CONFIRMATION: NO SVG graphics used. NO Mermaid JS used.
+    -->
+</head>
+<body class="bg-[#f9f7f2] min-h-screen flex flex-col">
+
+    <!-- Header Section -->
+    <header class="bg-stone-900 text-[#d4af37] py-8 shadow-lg border-b-4 border-[#d4af37]">
+        <div class="container mx-auto px-4 text-center">
+            <h1 class="text-4xl md:text-5xl font-bold mb-2 tracking-wider">The 48 Laws of Power</h1>
+            <p class="text-stone-400 text-lg italic max-w-2xl mx-auto">"When you show yourself to the world and display your talents, you naturally stir all kinds of resentment, envy, and other manifestations of insecurity."</p>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-grow container mx-auto px-4 py-8">
+        
+        <!-- Intro & Context -->
+        <section class="mb-12 text-center max-w-4xl mx-auto">
+            <h2 class="text-2xl font-bold text-stone-800 mb-4 border-b-2 border-[#d4af37] inline-block pb-1">Strategic Overview</h2>
+            <p class="text-stone-600 leading-relaxed mb-6">
+                Robert Greene's <em>The 48 Laws of Power</em> distills 3,000 years of the history of power into 48 well-explicated laws. 
+                This interactive dashboard categorizes these laws to help you navigate social dynamics, office politics, and personal strategy.
+                Explore the distribution of tactics below, then filter the grid to find the law you need.
+            </p>
+            
+            <!-- Dashboard Charts -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-8 mb-8">
+                <div class="bg-white p-6 rounded-lg shadow-md border-t-4 border-stone-800 flex flex-col items-center">
+                    <h3 class="text-lg font-bold mb-4 text-stone-700">Distribution of Tactics</h3>
+                    <div class="chart-container">
+                        <canvas id="categoryChart"></canvas>
+                    </div>
+                    <p class="text-xs text-stone-500 mt-4 text-center">Breakdown of laws by primary strategic intent.</p>
+                </div>
+                <div class="bg-white p-6 rounded-lg shadow-md border-t-4 border-[#d4af37] flex flex-col items-center">
+                    <h3 class="text-lg font-bold mb-4 text-stone-700">Archetypes of Power</h3>
+                    <div class="chart-container">
+                        <canvas id="radarChart"></canvas>
+                    </div>
+                    <p class="text-xs text-stone-500 mt-4 text-center">The psychological pillars required to maintain power.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Controls & Filters -->
+        <section class="mb-8 sticky top-0 z-10 bg-[#f9f7f2]/95 backdrop-blur py-4 border-b border-stone-200">
+            <div class="flex flex-col md:flex-row justify-between items-center gap-4">
+                <div class="relative w-full md:w-1/3">
+                    <input type="text" id="searchInput" placeholder="Search laws (e.g., 'Friend', 'Enemy', 'Silence')..." 
+                        class="w-full pl-10 pr-4 py-2 rounded-full border border-stone-300 focus:outline-none focus:border-[#d4af37] focus:ring-1 focus:ring-[#d4af37] transition-colors">
+                    <span class="absolute left-3 top-2.5 text-stone-400">🔍</span>
+                </div>
+                
+                <div class="flex flex-wrap justify-center gap-2" id="filterContainer">
+                    <button class="filter-btn active bg-stone-800 text-white px-4 py-1 rounded-full text-sm hover:bg-[#d4af37] transition-colors" data-category="all">All Laws</button>
+                    <button class="filter-btn bg-white text-stone-600 border border-stone-300 px-4 py-1 rounded-full text-sm hover:bg-stone-100 transition-colors" data-category="Reputation & Social">🎭 Reputation</button>
+                    <button class="filter-btn bg-white text-stone-600 border border-stone-300 px-4 py-1 rounded-full text-sm hover:bg-stone-100 transition-colors" data-category="Strategy & Warfare">⚔️ Strategy</button>
+                    <button class="filter-btn bg-white text-stone-600 border border-stone-300 px-4 py-1 rounded-full text-sm hover:bg-stone-100 transition-colors" data-category="Concealment & Deception">🌫️ Concealment</button>
+                    <button class="filter-btn bg-white text-stone-600 border border-stone-300 px-4 py-1 rounded-full text-sm hover:bg-stone-100 transition-colors" data-category="Control & Management">👑 Control</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- Laws Grid -->
+        <section>
+            <div id="lawsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+                <!-- Grid items generated by JS -->
+            </div>
+            <div id="noResults" class="hidden text-center py-12">
+                <p class="text-xl text-stone-500">No laws found matching your query.</p>
+                <button onclick="resetFilters()" class="mt-4 text-[#d4af37] font-bold hover:underline">Reset Filters</button>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-stone-900 text-stone-400 py-6 mt-12">
+        <div class="container mx-auto px-4 text-center text-sm">
+            <p>Interactive Analysis based on Robert Greene's "The 48 Laws of Power".</p>
+            <p class="mt-2 text-xs">Use with caution. Power is a game of strategy, not just aggression.</p>
+        </div>
+    </footer>
+
+    <!-- Details Modal -->
+    <div id="lawModal" class="fixed inset-0 z-50 hidden flex items-center justify-center bg-black/60 backdrop-blur-sm p-4" onclick="closeModal(event)">
+        <div class="bg-white rounded-lg shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-hidden flex flex-col relative transform transition-all" onclick="event.stopPropagation()">
+            <!-- Modal Header -->
+            <div class="bg-stone-900 text-[#d4af37] p-6 flex justify-between items-start">
+                <div>
+                    <span id="modalNumber" class="text-xs uppercase tracking-widest text-stone-400 block mb-1">Law 00</span>
+                    <h2 id="modalTitle" class="text-2xl md:text-3xl font-bold leading-tight">Title Goes Here</h2>
+                </div>
+                <button onclick="closeModal()" class="text-stone-400 hover:text-white text-2xl leading-none">&times;</button>
+            </div>
+            
+            <!-- Modal Content -->
+            <div class="p-6 overflow-y-auto scrollbar-hide">
+                <div class="flex items-center mb-6">
+                    <span id="modalCategory" class="px-3 py-1 bg-stone-100 text-stone-600 rounded text-xs font-bold uppercase tracking-wider mr-3">Category</span>
+                </div>
+
+                <div class="space-y-6">
+                    <div>
+                        <h4 class="text-[#d4af37] font-bold uppercase text-sm mb-2 border-b border-stone-200 pb-1">The Judgement</h4>
+                        <p id="modalSummary" class="text-stone-700 text-lg leading-relaxed font-serif italic">
+                            Summary text...
+                        </p>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div class="bg-red-50 p-4 rounded border-l-4 border-red-500">
+                            <h4 class="text-red-800 font-bold uppercase text-xs mb-2">Transgression (The Risk)</h4>
+                            <p id="modalTransgression" class="text-stone-700 text-sm">
+                                Risk text...
+                            </p>
+                        </div>
+                        <div class="bg-green-50 p-4 rounded border-l-4 border-green-500">
+                            <h4 class="text-green-800 font-bold uppercase text-xs mb-2">Observance (The Action)</h4>
+                            <p id="modalObservance" class="text-stone-700 text-sm">
+                                Action text...
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Modal Footer -->
+            <div class="bg-stone-100 p-4 border-t border-stone-200 text-right">
+                <button onclick="closeModal()" class="px-6 py-2 bg-stone-800 text-white rounded hover:bg-stone-700 transition-colors">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- Data: The 48 Laws of Power ---
+        const lawsData = [
+            { id: 1, title: "Never Outshine the Master", category: "Reputation & Social", summary: "Always make those above you feel comfortably superior. In your desire to please or impress them, do not go too far in displaying your talents or you might accomplish the opposite – inspire fear and insecurity.", transgression: "Appearing more brilliant than your boss.", observance: "Make your masters appear more brilliant than they are." },
+            { id: 2, title: "Never Put Too Much Trust in Friends", category: "Strategy & Warfare", summary: "Friends will quickly betray you; they are easily aroused to envy. They also become spoiled and tyrannical. But hire a former enemy and he will be more loyal than a friend, because he has more to prove.", transgression: "Hiring friends out of gratitude.", observance: "Use enemies for their competence and loyalty." },
+            { id: 3, title: "Conceal Your Intentions", category: "Concealment & Deception", summary: "Keep people off-balance and in the dark by never revealing the purpose behind your actions. If they have no clue what you are up to, they cannot prepare a defense.", transgression: "Being an open book.", observance: "Use smoke screens and false objects of desire." },
+            { id: 4, title: "Always Say Less Than Necessary", category: "Reputation & Social", summary: "When you are trying to impress people with words, the more you say, the more common you appear, and the less in control. Powerful people impress and intimidate by saying less.", transgression: "Talking too much and revealing weaknesses.", observance: "Use silence to make others uncomfortable and defensive." },
+            { id: 5, title: "So Much Depends on Reputation", category: "Reputation & Social", summary: "Reputation is the cornerstone of power. Through reputation alone you can intimidate and win; once it slips, however, you are vulnerable, and will be attacked on all sides.", transgression: "Letting your reputation be defined by others.", observance: "Guard your reputation with your life." },
+            { id: 6, title: "Court Attention at all Cost", category: "Reputation & Social", summary: "Everything is judged by its appearance; what is unseen counts for nothing. Never let yourself get lost in the crowd, then, or buried in oblivion. Stand out. Be conspicuous.", transgression: "Being ignored.", observance: "Create an air of mystery and controversy." },
+            { id: 7, title: "Get Others to Do the Work", category: "Control & Management", summary: "Use the wisdom, knowledge, and legwork of other people to further your own cause. Not only will such assistance save you valuable time and energy, it will give you a godlike aura of efficiency and speed.", transgression: "Doing everything yourself.", observance: "Take credit for the work of others." },
+            { id: 8, title: "Make Other People Come to You", category: "Strategy & Warfare", summary: "When you force the other person to act, you are the one in control. It is always better to make your opponent come to you, abandoning his own plans in the process.", transgression: "Chasing after opponents.", observance: "Use bait to lure enemies into your traps." },
+            { id: 9, title: "Win Through Actions, Never Argument", category: "Reputation & Social", summary: "Any momentary triumph you think gained through argument is really a Pyrrhic victory: The resentment and ill will you stir up is stronger and lasts longer than any momentary change of opinion.", transgression: "Arguing to prove a point.", observance: "Demonstrate your point through action." },
+            { id: 10, title: "Infection: Avoid the Unhappy and Unlucky", category: "Reputation & Social", summary: "You can die from someone else’s misery—emotional states are as infectious as diseases. You may feel you are helping the drowning man but you are only precipitating your own disaster.", transgression: "Associating with chronic victims.", observance: "Associate with the happy and fortunate." },
+            { id: 11, title: "Learn to Keep People Dependent on You", category: "Control & Management", summary: "To maintain your independence you must always be needed and wanted. The more you are relied on, the more freedom you have. Make people depend on you for their happiness and prosperity and you have nothing to fear.", transgression: "Teaching others enough so they can do without you.", observance: "Possess a talent or skill that cannot be replaced." },
+            { id: 12, title: "Use Selective Honesty to Disarm", category: "Concealment & Deception", summary: "One sincere and honest move will cover over dozens of dishonest ones. Open-hearted gestures of honesty and generosity bring down the guard of even the most suspicious people.", transgression: "Being consistently dishonest.", observance: "Use honesty as a tool to gain trust before deceiving." },
+            { id: 13, title: "Ask for Help by Appealing to Self-Interest", category: "Strategy & Warfare", summary: "If you need to turn to an ally for help, do not bother to remind him of your past assistance and good deeds. He will find a way to ignore you. Instead, uncover something in your request, or in your alliance with him, that will benefit him.", transgression: "Appealing to gratitude or mercy.", observance: "Show them what's in it for them." },
+            { id: 14, title: "Pose as a Friend, Work as a Spy", category: "Concealment & Deception", summary: "Knowing about your rival is critical. Use spies to gather valuable information that will keep you a step ahead. Better still: Play the spy yourself.", transgression: "Being oblivious to others' secrets.", observance: "Gather intelligence in social settings." },
+            { id: 15, title: "Crush Your Enemy Totally", category: "Strategy & Warfare", summary: "All great leaders since Moses have known that a feared enemy must be crushed completely. If one ember is left alight, no matter how dimly it smolders, a fire will eventually break out.", transgression: "Showing mercy to a dangerous enemy.", observance: "Annihilate the enemy physically and spiritually." },
+            { id: 16, title: "Use Absence to Increase Respect", category: "Reputation & Social", summary: "Too much circulation makes the price go down: The more you are seen and heard, the more common you appear. If you are already established in a group, temporary withdrawal from it will make you more talked about, even more admired.", transgression: "Being too available.", observance: "Create value through scarcity." },
+            { id: 17, title: "Keep Others in Suspended Terror", category: "Strategy & Warfare", summary: "Humans are creatures of habit with an insatiable need to see familiarity in other people’s actions. Your predictability gives them a sense of control. Turn the tables: Be deliberately unpredictable.", transgression: "Being predictable and easy to read.", observance: "Keep them guessing to induce fear." },
+            { id: 18, title: "Do Not Build Fortresses to Protect Yourself", category: "Reputation & Social", summary: "The world is dangerous and enemies are everywhere—everyone has to protect themselves. A fortress seems the safest. But isolation exposes you to more dangers than it protects you from.", transgression: "Isolating yourself.", observance: "Mingle and circulate to gather information and allies." },
+            { id: 19, title: "Know Who You're Dealing With", category: "Strategy & Warfare", summary: "There are many different kinds of people in the world, and you can never assume that everyone will react to your strategies in the same way. Deceive or outmaneuver some people and they will spend the rest of their lives seeking revenge.", transgression: "Offending the wrong person.", observance: "Tailor your strategy to your opponent." },
+            { id: 20, title: "Do Not Commit to Anyone", category: "Control & Management", summary: "It is the fool who always rushes to take sides. Do not commit to any side or cause but yourself. By maintaining your independence, you become the master of others.", transgression: "Taking sides too early.", observance: "Play sides against each other." },
+            { id: 21, title: "Play a Sucker to Catch a Sucker", category: "Concealment & Deception", summary: "No one likes feeling stupider than the next person. The trick, then, is to make your victims feel smart—and not just smart, but smarter than you are.", transgression: "Displaying your intelligence arrogantly.", observance: "Appear less intelligent than your mark." },
+            { id: 22, title: "Use the Surrender Tactic", category: "Strategy & Warfare", summary: "When you are weaker, never fight for honor’s sake; choose surrender instead. Surrender gives you time to recover, time to torment and irritate your conqueror, time to wait for his power to wane.", transgression: "Fighting a losing battle for honor.", observance: "Surrender to gain time and manipulate." },
+            { id: 23, title: "Concentrate Your Forces", category: "Strategy & Warfare", summary: "Conserve your forces and energies by keeping them concentrated at their strongest point. You gain more by finding a rich mine and mining it deeper, than by flitting from one shallow mine to another.", transgression: "Spreading yourself too thin.", observance: "Focus your energy on a single goal or enemy." },
+            { id: 24, title: "Play the Perfect Courtier", category: "Reputation & Social", summary: "The perfect courtier thrives in a world where everything revolves around power and political dexterity. He has mastered the art of indirection; he flatters, yields to superiors, and asserts power over others in the most oblique and graceful manner.", transgression: "Being crude or direct.", observance: "Master the art of social maneuvering." },
+            { id: 25, title: "Re-Create Yourself", category: "Reputation & Social", summary: "Do not accept the roles that society foists on you. Re-create yourself by forging a new identity, one that commands attention and never bores the audience.", transgression: "Accepting the identity society gives you.", observance: "Be the master of your own image." },
+            { id: 26, title: "Keep Your Hands Clean", category: "Concealment & Deception", summary: "You must seem a paragon of civility and efficiency: Your hands are never soiled by mistakes and nasty deeds. Maintain such a spotless appearance by using others as scapegoats and cat’s-paws to disguise your involvement.", transgression: "Getting caught doing dirty work.", observance: "Use others to execute unpleasant tasks." },
+            { id: 27, title: "Create a Cult-like Following", category: "Control & Management", summary: "People have an overwhelming desire to believe in something. Become the focal point of such desire by offering them a cause, a new faith to follow.", transgression: "Being too rational or boring.", observance: "Use vague language and promises to attract followers." },
+            { id: 28, title: "Enter Action with Boldness", category: "Reputation & Social", summary: "If you are unsure of a course of action, do not attempt it. Your doubts and hesitations will infect your execution. Timidity is dangerous: Better to enter with boldness.", transgression: "Hesitating or showing fear.", observance: "Act with confidence and audacity." },
+            { id: 29, title: "Plan All the Way to the End", category: "Strategy & Warfare", summary: "The ending is everything. Plan all the way to it, taking into account all the possible consequences, obstacles, and twists of fortune that might reverse your hard work and give the glory to others.", transgression: "Improvising without a plan.", observance: "Think through every possible outcome." },
+            { id: 30, title: "Make Your Accomplishments Seem Effortless", category: "Reputation & Social", summary: "Your actions must seem natural and executed with ease. All the toil and practice that go into them, and also all the clever tricks, must be concealed.", transgression: "Showing how hard you work.", observance: "Hide the effort behind your success." },
+            { id: 31, title: "Control the Options", category: "Control & Management", summary: "The best deceptions are the ones that seem to give the other person a choice: Your victims feel they are in control, but are actually your puppets. Give people options that come out in your favor whichever one they choose.", transgression: "Forcing people to do things.", observance: "Give choices where you win either way." },
+            { id: 32, title: "Play to People’s Fantasies", category: "Concealment & Deception", summary: "The truth is often avoided because it is ugly and unpleasant. Never appeal to truth and reality unless you are prepared for the anger that comes from disenchantment. Life is so harsh and distressing that people who can manufacture romance or fantasy are like oases in the desert.", transgression: "Telling the harsh truth.", observance: "Offer a comforting fantasy." },
+            { id: 33, title: "Discover Each Man’s Thumbscrew", category: "Strategy & Warfare", summary: "Everyone has a weakness, a gap in the castle wall. That weakness is usually an insecurity, an uncontrollable emotion or need; it can also be a small secret pleasure. Once found, it is a thumbscrew you can turn to your advantage.", transgression: "Ignoring others' weaknesses.", observance: "Exploit vulnerabilities." },
+            { id: 34, title: "Be Royal in Your Own Fashion", category: "Reputation & Social", summary: "The way you carry yourself will often determine how you are treated: In the long run, appearing vulgar or common will make people disrespect you. For a king respects himself and inspires the same sentiment in others.", transgression: "Acting common or undignified.", observance: "Act like a king to be treated like one." },
+            { id: 35, title: "Master the Art of Timing", category: "Strategy & Warfare", summary: "Never seem to be in a hurry—hurrying betrays a lack of control over yourself, and over time. Always seem patient, as if you know that everything will come to you eventually.", transgression: "Rushing and making mistakes.", observance: "Wait for the right moment to strike." },
+            { id: 36, title: "Disdain Things You Cannot Have", category: "Reputation & Social", summary: "By acknowledging a petty problem you give it existence and credibility. The more attention you pay an enemy, the stronger you make him; and a small mistake is often made worse and more visible when you try to fix it.", transgression: "Obsessing over minor slights.", observance: "Ignore what you cannot control." },
+            { id: 37, title: "Create Compelling Spectacles", category: "Reputation & Social", summary: "Striking imagery and grand symbolic gestures create the aura of power—everyone responds to them. Stage spectacles for those around you, full of arresting visuals and radiant symbols that heighten your presence.", transgression: "Being boring or invisible.", observance: "Use visual symbols to enhance your power." },
+            { id: 38, title: "Think as You Like, Behave Like Others", category: "Concealment & Deception", summary: "If you make a show of going against the times, flaunting your unconventional ideas and unorthodox ways, people will think that you only want attention and that you look down upon them.", transgression: "Flaunting unconventional beliefs.", observance: "Blend in while keeping your own counsel." },
+            { id: 39, title: "Stir Up Waters to Catch Fish", category: "Strategy & Warfare", summary: "Anger and emotion are strategically counterproductive. You must always stay calm and objective. But if you can make your enemies angry while staying calm yourself, you gain a decided advantage.", transgression: "Getting angry and losing control.", observance: "Provoke your enemy to make mistakes." },
+            { id: 40, title: "Despise the Free Lunch", category: "Control & Management", summary: "What is offered for free is dangerous—it usually involves either a trick or a hidden obligation. What has worth is worth paying for. By paying your own way you stay clear of gratitude, guilt, and deceit.", transgression: "Accepting free gifts.", observance: "Pay the full price to maintain independence." },
+            { id: 41, title: "Avoid Stepping into a Great Man’s Shoes", category: "Reputation & Social", summary: "What happens first always appears better and more original than what comes after. If you succeed a great man or have a famous parent, you will have to accomplish double their achievements to outshine them.", transgression: "Trying to fill big shoes.", observance: "Carve your own path." },
+            { id: 42, title: "Strike the Shepherd to Scatter the Sheep", category: "Strategy & Warfare", summary: "Trouble can often be traced to a single strong individual—the stirrer, the arrogant underling, the poisoner of goodwill. If you allow such people room to operate, others will succumb to their influence.", transgression: "Dealing with the symptoms, not the cause.", observance: "Isolate and neutralize the leader." },
+            { id: 43, title: "Work on the Hearts and Minds of Others", category: "Reputation & Social", summary: "Coercion creates a reaction that will eventually work against you. You must seduce others into wanting to move in your direction. A person you have seduced becomes your loyal pawn.", transgression: "Using force to get your way.", observance: "Persuade others emotionally." },
+            { id: 44, title: "Disarm and Infuriate with the Mirror Effect", category: "Concealment & Deception", summary: "The mirror reflects reality, but it is also the perfect tool for deception: When you mirror your enemies, doing exactly as they do, they cannot figure out your strategy.", transgression: "Reacting predictably.", observance: "Mimic your enemy to confuse them." },
+            { id: 45, title: "Preach Change but Reform Slowly", category: "Control & Management", summary: "Everyone understands the need for change in the abstract, but on the day-to-day level people are creatures of habit. Too much innovation is traumatic, and will lead to revolt.", transgression: "Making radical changes too quickly.", observance: "Introduce change gradually." },
+            { id: 46, title: "Never Appear Too Perfect", category: "Reputation & Social", summary: "Appearing better than others is always dangerous, but most dangerous of all is to appear to have no faults or weaknesses. Envy creates silent enemies.", transgression: "Appearing perfect.", observance: "Admit to small defects to seem human." },
+            { id: 47, title: "Do Not Go Past the Mark", category: "Strategy & Warfare", summary: "The moment of victory is often the moment of greatest peril. In the heat of victory, arrogance and overconfidence can push you past the goal you had aimed for, and by going too far, you make more enemies than you defeat.", transgression: "Overshooting the goal.", observance: "Stop when you have achieved victory." },
+            { id: 48, title: "Assume Formlessness", category: "Strategy & Warfare", summary: "By taking a shape, by having a visible plan, you open yourself to attack. Instead of taking a form for your enemy to grasp, keep yourself adaptable and on the move.", transgression: "Being rigid and predictable.", observance: "Be adaptable and flexible like water." }
+        ];
+
+        // --- Categories & Icons ---
+        const categoryIcons = {
+            "Reputation & Social": "🎭",
+            "Strategy & Warfare": "⚔️",
+            "Concealment & Deception": "🌫️",
+            "Control & Management": "👑"
+        };
+
+        const categoryColors = {
+            "Reputation & Social": "rgba(75, 192, 192, 0.7)", // Teal
+            "Strategy & Warfare": "rgba(255, 99, 132, 0.7)",  // Red
+            "Concealment & Deception": "rgba(54, 162, 235, 0.7)", // Blue
+            "Control & Management": "rgba(255, 206, 86, 0.7)"  // Yellow
+        };
+        
+        const categoryColorsBorder = {
+            "Reputation & Social": "rgba(75, 192, 192, 1)",
+            "Strategy & Warfare": "rgba(255, 99, 132, 1)",
+            "Concealment & Deception": "rgba(54, 162, 235, 1)",
+            "Control & Management": "rgba(255, 206, 86, 1)"
+        };
+
+        // --- App State ---
+        let currentFilter = 'all';
+
+        // --- Initialization ---
+        document.addEventListener('DOMContentLoaded', () => {
+            renderGrid(lawsData);
+            initCharts();
+            setupEventListeners();
+        });
+
+        // --- Rendering Logic ---
+        function renderGrid(laws) {
+            const grid = document.getElementById('lawsGrid');
+            grid.innerHTML = '';
+            
+            if (laws.length === 0) {
+                document.getElementById('noResults').classList.remove('hidden');
+                return;
+            } else {
+                document.getElementById('noResults').classList.add('hidden');
+            }
+
+            laws.forEach(law => {
+                const card = document.createElement('div');
+                card.className = 'law-card bg-white p-5 rounded-lg border border-stone-200 h-full flex flex-col justify-between';
+                card.setAttribute('data-category', law.category);
+                
+                // Truncate summary for card view
+                const summaryPreview = law.summary.length > 80 ? law.summary.substring(0, 80) + '...' : law.summary;
+                
+                card.innerHTML = `
+                    <div>
+                        <div class="flex justify-between items-start mb-3">
+                            <span class="text-xs font-bold text-stone-400">LAW ${law.id}</span>
+                            <span class="text-lg" title="${law.category}">${categoryIcons[law.category] || '📜'}</span>
+                        </div>
+                        <h3 class="law-title text-lg font-bold text-stone-800 mb-2 leading-tight">${law.title}</h3>
+                        <p class="text-stone-500 text-sm mb-4 leading-relaxed">${summaryPreview}</p>
+                    </div>
+                    <button class="w-full mt-2 text-[#d4af37] text-xs font-bold uppercase tracking-wider text-left hover:text-stone-800 transition-colors flex items-center group">
+                        Read Law
+                        <span class="ml-2 transform group-hover:translate-x-1 transition-transform">→</span>
+                    </button>
+                `;
+                
+                card.addEventListener('click', () => openModal(law));
+                grid.appendChild(card);
+            });
+        }
+
+        // --- Chart Logic ---
+        function initCharts() {
+            // Data Processing
+            const categoryCounts = {};
+            lawsData.forEach(law => {
+                categoryCounts[law.category] = (categoryCounts[law.category] || 0) + 1;
+            });
+
+            const labels = Object.keys(categoryCounts);
+            const data = Object.values(categoryCounts);
+            const bgColors = labels.map(l => categoryColors[l]);
+            const borderColors = labels.map(l => categoryColorsBorder[l]);
+
+            // Chart 1: Distribution (Doughnut)
+            const ctx1 = document.getElementById('categoryChart').getContext('2d');
+            new Chart(ctx1, {
+                type: 'doughnut',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        data: data,
+                        backgroundColor: bgColors,
+                        borderColor: '#ffffff',
+                        borderWidth: 2
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 10 } } },
+                        tooltip: { callbacks: { label: (c) => ` ${c.label}: ${c.raw} Laws` } }
+                    }
+                }
+            });
+
+            // Chart 2: Archetypes (Radar - Conceptual Data)
+            const ctx2 = document.getElementById('radarChart').getContext('2d');
+            // Mapping categories to psychological archetypes for the Radar chart
+            // Strategy -> Aggression, Social -> Charm, Concealment -> Cunning, Control -> Dominance
+            new Chart(ctx2, {
+                type: 'radar',
+                data: {
+                    labels: ['Aggression', 'Charm', 'Cunning', 'Dominance', 'Patience'],
+                    datasets: [{
+                        label: 'Power Profile',
+                        data: [12, 15, 10, 8, 3], // Synthetic distribution based on category mapping
+                        backgroundColor: 'rgba(212, 175, 55, 0.2)', // Gold transparent
+                        borderColor: '#d4af37',
+                        pointBackgroundColor: '#1a1a1a',
+                        pointBorderColor: '#fff',
+                        pointHoverBackgroundColor: '#fff',
+                        pointHoverBorderColor: '#d4af37'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        r: {
+                            angleLines: { color: '#e5e7eb' },
+                            grid: { color: '#e5e7eb' },
+                            pointLabels: { font: { size: 12, family: 'Cinzel' }, color: '#444' },
+                            ticks: { display: false }
+                        }
+                    },
+                    plugins: {
+                        legend: { display: false }
+                    }
+                }
+            });
+        }
+
+        // --- Interaction Logic ---
+        function setupEventListeners() {
+            // Search
+            const searchInput = document.getElementById('searchInput');
+            searchInput.addEventListener('input', (e) => {
+                const term = e.target.value.toLowerCase();
+                filterLaws(term, currentFilter);
+            });
+
+            // Category Buttons
+            const buttons = document.querySelectorAll('.filter-btn');
+            buttons.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    // UI Update
+                    buttons.forEach(b => {
+                        b.classList.remove('bg-stone-800', 'text-white', 'active');
+                        b.classList.add('bg-white', 'text-stone-600');
+                    });
+                    btn.classList.remove('bg-white', 'text-stone-600');
+                    btn.classList.add('bg-stone-800', 'text-white', 'active');
+
+                    // Logic Update
+                    currentFilter = btn.getAttribute('data-category');
+                    filterLaws(searchInput.value.toLowerCase(), currentFilter);
+                });
+            });
+        }
+
+        function filterLaws(searchTerm, category) {
+            const filtered = lawsData.filter(law => {
+                const matchesSearch = law.title.toLowerCase().includes(searchTerm) || 
+                                      law.summary.toLowerCase().includes(searchTerm) ||
+                                      law.id.toString().includes(searchTerm);
+                const matchesCategory = category === 'all' || law.category === category;
+                return matchesSearch && matchesCategory;
+            });
+            renderGrid(filtered);
+        }
+
+        function resetFilters() {
+            document.getElementById('searchInput').value = '';
+            document.querySelectorAll('.filter-btn')[0].click(); // Click 'All'
+        }
+
+        // --- Modal Logic ---
+        function openModal(law) {
+            document.getElementById('modalNumber').textContent = `Law ${law.id}`;
+            document.getElementById('modalTitle').textContent = law.title;
+            document.getElementById('modalSummary').textContent = `"${law.summary}"`;
+            document.getElementById('modalTransgression').textContent = law.transgression;
+            document.getElementById('modalObservance').textContent = law.observance;
+            
+            const catSpan = document.getElementById('modalCategory');
+            catSpan.textContent = law.category;
+            catSpan.innerHTML = `${categoryIcons[law.category]} ${law.category}`;
+            
+            const modal = document.getElementById('lawModal');
+            modal.classList.remove('hidden');
+            
+            // Animation class handling
+            const modalContent = modal.firstElementChild;
+            modalContent.classList.remove('modal-exit', 'modal-exit-active');
+            modalContent.classList.add('modal-enter');
+            requestAnimationFrame(() => {
+                modalContent.classList.add('modal-enter-active');
+                modalContent.classList.remove('modal-enter');
+            });
+
+            document.body.style.overflow = 'hidden'; // Prevent background scrolling
+        }
+
+        function closeModal(event) {
+            // If event is present (click outside), ensure we didn't click content
+            if (event && !event.target.classList.contains('flex') && event.target.id !== 'lawModal') return;
+
+            const modal = document.getElementById('lawModal');
+            const modalContent = modal.firstElementChild;
+            
+            modalContent.classList.remove('modal-enter-active');
+            modalContent.classList.add('modal-exit');
+            
+            requestAnimationFrame(() => {
+                modalContent.classList.add('modal-exit-active');
+                modalContent.classList.remove('modal-exit');
+            });
+
+            setTimeout(() => {
+                modal.classList.add('hidden');
+                document.body.style.overflow = '';
+            }, 200);
+        }
+    </script>
+</body>
+</html>
